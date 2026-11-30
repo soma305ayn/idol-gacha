@@ -74,6 +74,8 @@ button{font:800 17px "M PLUS Rounded 1c",sans-serif;border:0;border-radius:14px;
 .pts{text-align:right;font-size:13px;color:var(--mute);white-space:nowrap}
 .pts b{display:block;font:800 26px "M PLUS Rounded 1c",sans-serif;color:var(--ink)}
 .actions{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:18px}
+.credit{text-align:center;font-size:12px;color:var(--mute);margin:4px 0 0;min-height:1em}
+.credit a{color:var(--ink)}
 .msg{text-align:center;font-size:14px;color:var(--mute);min-height:1.5em;margin:10px 0 0}
 #shot{display:block;max-width:min(420px,100%);margin:16px auto 0;border-radius:14px;border:1px solid var(--line)}
 .info{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:24px}
@@ -186,6 +188,7 @@ summary{cursor:pointer;font-weight:700}
       <button class="ghost" id="mk" type="button">結果を画像カードにする</button>
     </div>
     <p class="msg" id="msg"></p>
+    <p class="credit" id="credit"></p>
     <img id="shot" alt="ガチャ結果の画像カード" hidden>
   </section>
 </div>
@@ -212,7 +215,7 @@ summary{cursor:pointer;font-weight:700}
     <summary id="rsum">収録メンバー一覧</summary>
     <div class="roster" id="roster"></div>
   </details>
-  <p class="note">レアリティはInstagram・TikTok・Xのフォロワー数をもとにしたおおよその区分で、リアルタイムの数値ではありません。所属は在籍当時のグループを含みます。写真は photos.js に登録したメンバーだけ表示されます。非公式のファンメイドアプリで、各グループ・事務所とは関係ありません。</p>
+  <p class="note">レアリティはInstagram・TikTok・Xのフォロワー数をもとにしたおおよその区分で、リアルタイムの数値ではありません。所属は在籍当時のグループを含みます。写真は photos.js に登録したものを優先し、登録がない人はWikipediaの記事に写真があれば自動で表示します。非公式のファンメイドアプリで、各グループ・事務所とは関係ありません。</p>
 </div>
 
 <div class="rv" id="rv" role="dialog" aria-modal="true" aria-label="パック開封" hidden>
@@ -273,7 +276,26 @@ const G=[
 ['ソロアイドル','レジェンド','#c79a3b','松浦亜弥:s!,松田聖子:s!,中森明菜:s!,小泉今日子:s!,山口百恵:s!,森高千里:s!']
 ];
 const PHOTOS=(window.IDOL_PHOTOS&&typeof window.IDOL_PHOTOS==='object')?window.IDOL_PHOTOS:{};
-const photoOf=n=>{const u=PHOTOS[n];if(typeof u!=='string'||!u.trim())return'';return /^https:\/\//i.test(u)||!/^[a-z][a-z0-9+.-]*:/i.test(u)?u.trim():''};
+const manualPhoto=n=>{const u=PHOTOS[n];if(typeof u!=='string'||!u.trim())return'';return /^https:\/\//i.test(u)||!/^[a-z][a-z0-9+.-]*:/i.test(u)?u.trim():''};
+// ---- Wikipediaの写真（photos.js 登録がない人だけ自動取得） ----
+const WK={};try{Object.assign(WK,JSON.parse(localStorage.getItem('idg-wiki')||'{}')||{})}catch(e){}
+const saveWK=()=>{try{localStorage.setItem('idg-wiki',JSON.stringify(WK))}catch(e){}};
+const wikiOf=n=>{const c=WK[n];return c&&c.u&&/^https:\/\/upload\.wikimedia\.org\//.test(c.u)?c:null};
+const photoOf=n=>manualPhoto(n)||(wikiOf(n)?wikiOf(n).u:'');
+const OKW=/アイドル|歌手|タレント|女優|グループ|メンバー/;
+function wikiOK(m,d){if(!d||d.type!=='standard'||!d.thumbnail||!d.thumbnail.source)return false;const t=(d.extract||'')+' '+(d.description||'');
+ if(t.includes(m.g))return true;if(/^[A-Za-z0-9 ]+$/.test(m.n))return false;return OKW.test(t)}
+const pend={};
+function wiki(m){const c=WK[m.n],now=Date.now();if(c&&now-c.t<(c.u?14:3)*864e5)return Promise.resolve(wikiOf(m.n));
+ if(pend[m.n])return pend[m.n];
+ return pend[m.n]=fetch('https://ja.wikipedia.org/api/rest_v1/page/summary/'+encodeURIComponent(m.n)+'?redirect=true').then(r=>r.status===404?{type:'none'}:r.ok?r.json():Promise.reject()).then(d=>{
+  const ok=wikiOK(m,d),pg=ok&&d.content_urls&&d.content_urls.desktop?d.content_urls.desktop.page:'';
+  WK[m.n]=ok?{u:d.thumbnail.source,p:/^https:\/\/ja\.wikipedia\.org\//.test(pg)?pg:'',t:now}:{u:'',t:now};saveWK();return wikiOf(m.n)}).catch(()=>null).finally(()=>{delete pend[m.n]})}
+function applyPhoto(n){const u=photoOf(n);if(!u)return;document.querySelectorAll('.card[data-n]').forEach(c=>{if(c.dataset.n!==n)return;const inn=c.querySelector('.in');if(!inn||inn.querySelector('.photo'))return;
+ const im=document.createElement('img');im.className='photo';im.alt='';im.referrerPolicy='no-referrer';im.src=u;inn.querySelector('.ini').after(im)})}
+function credits(){const el=$('credit');if(!el||!state)return;const ws=state.team.filter((m,i)=>(state.done||state.open[i])&&!manualPhoto(m.n)&&wikiOf(m.n));
+ el.innerHTML=ws.length?'写真：Wikipedia（Wikimedia Commons）より '+ws.map(m=>{const c=wikiOf(m.n);return c.p?`<a href="${esc(c.p)}" target="_blank" rel="noopener">${esc(m.n)}</a>`:esc(m.n)}).join('、'):''}
+function prefetch(team){team.forEach(m=>{if(manualPhoto(m.n))return;wiki(m).then(c=>{if(c){applyPhoto(m.n);credits()}})})}
 const PT={R:1,SR:3,SSR:6};
 const ALL=[];
 G.forEach(([g,cat,col,list])=>list.split(',').forEach(x=>{const[n,f='']=x.split(':');ALL.push({n,g,cat,col,r:f.includes('S')?'SSR':f.includes('s')?'SR':'R',leg:f.includes('!')})}));
@@ -293,7 +315,7 @@ document.addEventListener('error',e=>{if(e.target&&e.target.classList&&e.target.
 
 function order(team){const c=team.find(m=>m.center),o=team.filter(m=>!m.center);return[o[0],o[1],c,o[2],o[3]]}
 function cardHTML(m,row,showC=true){const c=showC&&m.center,ph=photoOf(m.n);
- return `<div class="card ${m.r}${c?' c':''}${m.r==='SSR'?' landed':''}"${row?` style="grid-row:${row}"`:''}><div class="in" style="background:linear-gradient(170deg,${m.col},#1a0c22 95%)"><div class="ini">${esc([...m.n][0])}</div>${ph?`<img class="photo" alt="" referrerpolicy="no-referrer" src="${esc(ph)}">`:''}${c?'<span class="crown">CENTER</span>':''}<span class="rar">${m.r}</span>${m.leg?'<span class="leg">レジェンド</span>':''}<div class="nm"><b>${esc(m.n)}</b><small>${esc(m.g)}</small></div></div></div>`}
+ return `<div class="card ${m.r}${c?' c':''}${m.r==='SSR'?' landed':''}" data-n="${esc(m.n)}"${row?` style="grid-row:${row}"`:''}><div class="in" style="background:linear-gradient(170deg,${m.col},#1a0c22 95%)"><div class="ini">${esc([...m.n][0])}</div>${ph?`<img class="photo" alt="" referrerpolicy="no-referrer" src="${esc(ph)}">`:''}${c?'<span class="crown">CENTER</span>':''}<span class="rar">${m.r}</span>${m.leg?'<span class="leg">レジェンド</span>':''}<div class="nm"><b>${esc(m.n)}</b><small>${esc(m.g)}</small></div></div></div>`}
 const packHTML=i=>`<button type="button" class="card pack" data-open="${i}" aria-label="${i+1}枚目のパックを開ける"><span class="in"><span class="tear"></span><span class="pk">DREAM<br>PACK</span><span class="tap">タップで開封</span></span></button>`;
 let state=null;
 const narrow=()=>matchMedia('(max-width:700px)').matches;
@@ -305,10 +327,10 @@ function render(anim){const t=state.team,cards=$('cards');$('title').textContent
  if(narrow()){const c=t.find(m=>m.center),o=t.filter(m=>!m.center);cards.innerHTML=cardHTML(c,0)+o.map((m,i)=>cardHTML(m,i<2?2:3)).join('')}
  else cards.innerHTML=order(t).map(m=>cardHTML(m,0)).join('');
  const p=score(t),r=rankOf(p);$('rank').textContent=r[1];$('venue').textContent=r[2];$('vnote').textContent=r[3];$('pts').textContent=p;
- if(anim){const c=cards.querySelector('.card.c');if(c)c.classList.add('pop')}}
+ if(anim){const c=cards.querySelector('.card.c');if(c)c.classList.add('pop')}credits()}
 function commit(i){if(state.open[i])return;state.open[i]=true;const el=$('cards').children[i];
  if(el){const tmp=document.createElement('div');tmp.innerHTML=cardHTML(state.team[i],0,false);const card=tmp.firstChild;card.classList.add('pop');el.replaceWith(card)}
- const left=state.open.filter(o=>!o).length;$('venue').textContent=left?`あと${left}枚`:'集計中…';
+ credits();const left=state.open.filter(o=>!o).length;$('venue').textContent=left?`あと${left}枚`:'集計中…';
  if(!left)setTimeout(()=>{state.done=true;const c=state.team.find(x=>x.center);$('msg').textContent=`センターは ${c.n}！`;$('sub').textContent='5人のドリームメンバーが決定！';render(true);burst(innerWidth/2,innerHeight*.35,60,CONF,{spread:9})},700)}
 
 // ---- パーティクル ----
@@ -362,7 +384,7 @@ addEventListener('keydown',e=>{if(!rv.hidden&&(e.key==='Enter'||e.key===' '||e.k
 $('cards').addEventListener('click',e=>{const b=e.target.closest('[data-open]');if(b&&state&&!state.done&&!RV)reveal(+b.dataset.open)});
 $('all').addEventListener('click',()=>{state.team.forEach((m,i)=>{if(!state.open[i])setTimeout(()=>commit(i),i*200)})});
 $('f').addEventListener('submit',e=>{e.preventDefault();const name=$('gn').value.trim()||'名もなきドリームズ';
- state={name,team:draw(),open:[false,false,false,false,false],done:false};$('sub').textContent='パックを1枚ずつタップして開封しよう';$('shot').hidden=true;$('msg').textContent='';render(false)});
+ state={name,team:draw(),open:[false,false,false,false,false],done:false};prefetch(state.team);$('sub').textContent='パックを1枚ずつタップして開封しよう';$('shot').hidden=true;$('msg').textContent='';render(false)});
 let lastN=narrow();addEventListener('resize',()=>{if(narrow()!==lastN){lastN=narrow();if(state.done)render(false)}});
 
 // ---- 画像カード ----
@@ -390,7 +412,7 @@ function makeImage(){const cv=document.createElement('canvas');cv.width=1080;cv.
  x.fillStyle='#ffe14d';x.font='800 120px "M PLUS Rounded 1c",sans-serif';x.fillText(r[1],240,1225);
  x.textAlign='left';x.fillStyle='#c9b5cf';x.font='500 28px "Noto Sans JP",sans-serif';x.fillText('想定ステージ',380,1170);
  x.fillStyle='#fff4fa';fit(x,r[2],560,52,800);x.fillText(r[2],380,1228);x.fillStyle='#c9b5cf';x.font='500 26px "Noto Sans JP",sans-serif';x.fillText(`${r[3]} ・ グループ戦闘力 ${p}`,380,1285);
- x.textAlign='center';x.fillStyle='#8a7590';x.font='500 22px "Noto Sans JP",sans-serif';x.fillText('※非公式ファンメイド。レアリティはSNSフォロワー数による目安',540,1395);
+ x.textAlign='center';x.fillStyle='#8a7590';x.font='500 22px "Noto Sans JP",sans-serif';const wk=t.some(m=>IMG[m.n]&&!manualPhoto(m.n)),ft='※非公式ファンメイド。レアリティはSNSフォロワー数による目安'+(wk?'／写真：Wikipedia（Wikimedia Commons）':'');fit(x,ft,980,22,500);x.fillText(ft,540,1395);
  return cv}
 async function saveBlob(b){let dl=null;try{dl=window.claude&&window.claude.use?await window.claude.use('downloads'):null}catch(e){dl=null}
  if(dl){try{await dl.save({filename:'idol-dream-gacha.png',data:b});return'保存しました'}catch(e){return e&&e.code==='declined'?'保存をキャンセルしました':'ここでは保存できません。画像を長押し（右クリック）で保存してください'}}
@@ -410,7 +432,7 @@ $('roster').innerHTML=cats.map(c=>`<h3>${esc(c)}</h3>`+G.filter(g=>g[1]===c).map
 // 見本の結果
 const f=n=>ALL.find(a=>a.n===n);
 state={name:'ミッドナイト☆ドロップス',team:[{...f('遠藤さくら'),center:true},f('森田ひかる'),f('月足天音'),f('佐々木舞香'),f('八木仁愛')].map(m=>({center:false,...m})),open:[true,true,true,true,true],done:true};
-render(false);
+render(false);prefetch(state.team);
 }
 </script>
 
