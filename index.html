@@ -45,7 +45,6 @@ button{font:800 17px "M PLUS Rounded 1c",sans-serif;border:0;border-radius:14px;
 .card.SSR{background:conic-gradient(from 30deg,#ff3d8b,#ffe14d,#4dffb0,#36d6e7,#b26bff,#ff3d8b)}
 .rar{font:800 15px "M PLUS Rounded 1c",sans-serif;align-self:flex-start;background:rgba(0,0,0,.5);color:#fff;border-radius:8px;padding:1px 8px;position:relative;z-index:2}
 .ini{position:absolute;inset:0;display:grid;place-items:center;font:800 clamp(34px,5vw,58px)/1 "M PLUS Rounded 1c",sans-serif;color:rgba(255,255,255,.95);text-shadow:0 2px 0 rgba(0,0,0,.25);padding-bottom:18%}
-.photo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 22%}
 .nm{position:relative;z-index:2;background:rgba(10,4,16,.75);border-radius:8px;padding:5px 6px;text-align:center}
 .nm b{display:block;font:800 clamp(13px,1.6vw,17px)/1.25 "M PLUS Rounded 1c",sans-serif;overflow-wrap:anywhere}
 .nm small{display:block;font-size:11px;color:var(--mute);line-height:1.3;overflow-wrap:anywhere}
@@ -74,8 +73,6 @@ button{font:800 17px "M PLUS Rounded 1c",sans-serif;border:0;border-radius:14px;
 .pts{text-align:right;font-size:13px;color:var(--mute);white-space:nowrap}
 .pts b{display:block;font:800 26px "M PLUS Rounded 1c",sans-serif;color:var(--ink)}
 .actions{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:18px}
-.credit{text-align:center;font-size:12px;color:var(--mute);margin:4px 0 0;min-height:1em}
-.credit a{color:var(--ink)}
 .msg{text-align:center;font-size:14px;color:var(--mute);min-height:1.5em;margin:10px 0 0}
 #shot{display:block;max-width:min(420px,100%);margin:16px auto 0;border-radius:14px;border:1px solid var(--line)}
 .info{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:24px}
@@ -188,7 +185,6 @@ summary{cursor:pointer;font-weight:700}
       <button class="ghost" id="mk" type="button">結果を画像カードにする</button>
     </div>
     <p class="msg" id="msg"></p>
-    <p class="credit" id="credit"></p>
     <img id="shot" alt="ガチャ結果の画像カード" hidden>
   </section>
 </div>
@@ -215,7 +211,7 @@ summary{cursor:pointer;font-weight:700}
     <summary id="rsum">収録メンバー一覧</summary>
     <div class="roster" id="roster"></div>
   </details>
-  <p class="note">レアリティはInstagram・TikTok・Xのフォロワー数をもとにしたおおよその区分で、リアルタイムの数値ではありません。所属は在籍当時のグループを含みます。写真は photos.js に登録したものを優先し、登録がない人はWikipedia・Wikimedia Commonsで自由に使える写真が見つかれば、撮影者とライセンスを添えて自動で表示します。非公式のファンメイドアプリで、各グループ・事務所とは関係ありません。</p>
+  <p class="note">レアリティはInstagram・TikTok・Xのフォロワー数をもとにしたおおよその区分で、リアルタイムの数値ではありません。所属は在籍当時のグループを含みます。非公式のファンメイドアプリで、各グループ・事務所とは関係ありません。</p>
 </div>
 
 <div class="rv" id="rv" role="dialog" aria-modal="true" aria-label="パック開封" hidden>
@@ -235,7 +231,6 @@ summary{cursor:pointer;font-weight:700}
   <p class="rvhint" id="rvhint">タップでスキップ</p>
 </div>
 
-<script src="photos.js"></script>
 <script>
 {
 // S = SSR, s = SR, 無印 = R, ! = レジェンド表示
@@ -275,54 +270,7 @@ const G=[
 ['モーニング娘。','レジェンド','#d9415e','後藤真希:S!,辻希美:S!,安倍なつみ:s!,道重さゆみ:s!,高橋愛:s!,加護亜依:s!,譜久村聖'],
 ['ソロアイドル','レジェンド','#c79a3b','松浦亜弥:s!,松田聖子:s!,中森明菜:s!,小泉今日子:s!,山口百恵:s!,森高千里:s!']
 ];
-const PHOTOS=(window.IDOL_PHOTOS&&typeof window.IDOL_PHOTOS==='object')?window.IDOL_PHOTOS:{};
-const manualPhoto=n=>{const u=PHOTOS[n];if(typeof u!=='string'||!u.trim())return'';return /^https:\/\//i.test(u)||!/^[a-z][a-z0-9+.-]*:/i.test(u)?u.trim():''};
-// ---- Wikipedia / Wikimedia Commons の写真（photos.js 登録がない人だけ自動取得） ----
-const WKEY='idg-photo2',WK={};try{Object.assign(WK,JSON.parse(localStorage.getItem(WKEY)||'{}')||{})}catch(e){}
-const saveWK=()=>{try{localStorage.setItem(WKEY,JSON.stringify(WK))}catch(e){}};
-const wikiOf=n=>{const c=WK[n];return c&&c.u&&/^https:\/\/upload\.wikimedia\.org\//.test(c.u)?c:null};
-const photoOf=n=>manualPhoto(n)||(wikiOf(n)?wikiOf(n).u:'');
-const OKW=/アイドル|歌手|タレント|女優|グループ|メンバー/;
-const latin=n=>/^[A-Za-z0-9 ]+$/.test(n);
-const getJ=u=>fetch(u).then(r=>r.status===404?null:r.ok?r.json():Promise.reject(r.status));
-const strip=h=>{const d=document.createElement('div');d.innerHTML=String(h||'');return(d.textContent||'').replace(/\s+/g,' ').trim()};
-const CAPI='https://commons.wikimedia.org/w/api.php?format=json&origin=*&';
-const isImg=t=>/\.(jpe?g|png|webp)$/i.test(t);
-// 記事が本人のものか（同名の別人を避ける）
-function idOK(m,d){if(!d||d.type!=='standard')return false;const t=(d.extract||'')+' '+(d.description||'');if(t.includes(m.g))return true;if(latin(m.n))return false;return OKW.test(t)}
-// ファイル名 → 表示用URL・撮影者・ライセンス
-async function fileInfo(file){const j=await getJ(CAPI+'action=query&prop=imageinfo&iiprop=url|extmetadata|mime&iiurlwidth=480&iiextmetadatafilter=Artist|LicenseShortName|Credit&titles='+encodeURIComponent('File:'+file.replace(/^File:/,'')));
- const pg=j&&j.query&&Object.values(j.query.pages||{})[0],ii=pg&&pg.imageinfo&&pg.imageinfo[0];if(!ii||!/^image\/(jpeg|png|webp)/.test(ii.mime||''))return null;
- const md=ii.extmetadata||{},lic=md.LicenseShortName?strip(md.LicenseShortName.value):'';if(!lic)return null;
- return{u:ii.thumburl||ii.url,p:ii.descriptionurl||'',a:(strip(md.Artist&&md.Artist.value)||strip(md.Credit&&md.Credit.value)||'不明').slice(0,40),l:lic}}
-// ① Wikipedia記事の写真 → ② Wikidataの画像・Commonsカテゴリ → ③ Commons全文検索
-async function findPhoto(m){
- const d=await getJ('https://ja.wikipedia.org/api/rest_v1/page/summary/'+encodeURIComponent(m.n)+'?redirect=true');
- if(idOK(m,d)){
-  const th=d.thumbnail&&d.thumbnail.source||'',f=th.match(/\/wikipedia\/commons\/thumb\/[0-9a-f]\/[0-9a-f]{2}\/([^/]+)\//);
-  if(f){const r=await fileInfo(decodeURIComponent(f[1]));if(r)return r}
-  if(d.wikibase_item&&/^Q\d+$/.test(d.wikibase_item)){
-   const w=await getJ('https://www.wikidata.org/w/api.php?action=wbgetclaims&format=json&origin=*&entity='+d.wikibase_item);const cl=(w&&w.claims)||{};
-   const v=k=>cl[k]&&cl[k][0]&&cl[k][0].mainsnak&&cl[k][0].mainsnak.datavalue&&cl[k][0].mainsnak.datavalue.value;
-   if(v('P18')){const r=await fileInfo(v('P18'));if(r)return r}
-   if(v('P373')){const c=await getJ(CAPI+'action=query&list=categorymembers&cmtype=file&cmlimit=20&cmtitle='+encodeURIComponent('Category:'+v('P373')));
-    for(const it of ((c&&c.query&&c.query.categorymembers)||[]).filter(x=>isImg(x.title)).slice(0,3)){const r=await fileInfo(it.title);if(r)return r}}}}
- const q=await getJ(CAPI+'action=query&generator=search&gsrnamespace=6&gsrlimit=10&gsrsearch='+encodeURIComponent('"'+m.n+'" filetype:bitmap')+'&prop=imageinfo&iiprop=extmetadata&iiextmetadatafilter=ImageDescription|ObjectName|Categories');
- const cands=Object.values((q&&q.query&&q.query.pages)||{}).sort((a,b)=>(a.index||0)-(b.index||0));
- for(const pg of cands){if(!isImg(pg.title))continue;const md=(pg.imageinfo&&pg.imageinfo[0]&&pg.imageinfo[0].extmetadata)||{};
-  const t=pg.title+' '+['ImageDescription','ObjectName','Categories'].map(k=>md[k]?strip(md[k].value):'').join(' ');
-  if(!t.includes(m.n))continue;if(!(t.includes(m.g)||(!latin(m.n)&&/アイドル|idol|AKB|SKE|NMB|HKT|NGT|STU|坂46/i.test(t))))continue;
-  const r=await fileInfo(pg.title);if(r)return r}
- return null}
-const pend={};
-function wiki(m){const c=WK[m.n],now=Date.now();if(c&&now-c.t<(c.u?14:3)*864e5)return Promise.resolve(wikiOf(m.n));
- if(pend[m.n])return pend[m.n];
- return pend[m.n]=findPhoto(m).then(r=>{WK[m.n]=r?{...r,t:now}:{u:'',t:now};saveWK();return wikiOf(m.n)}).catch(()=>null).finally(()=>{delete pend[m.n]})}
-function applyPhoto(n){const u=photoOf(n);if(!u)return;document.querySelectorAll('.card[data-n]').forEach(c=>{if(c.dataset.n!==n)return;const inn=c.querySelector('.in');if(!inn||inn.querySelector('.photo'))return;
- const im=document.createElement('img');im.className='photo';im.alt='';im.referrerPolicy='no-referrer';im.src=u;inn.querySelector('.ini').after(im)})}
-function credits(){const el=$('credit');if(!el||!state)return;const ws=state.team.filter((m,i)=>(state.done||state.open[i])&&!manualPhoto(m.n)&&wikiOf(m.n));
- el.innerHTML=ws.length?'写真（Wikimedia Commons）：'+ws.map(m=>{const c=wikiOf(m.n),lab=`${esc(m.n)}（${esc(c.a||'不明')} / ${esc(c.l||'')}）`;return /^https:\/\/commons\.wikimedia\.org\//.test(c.p||'')?`<a href="${esc(c.p)}" target="_blank" rel="noopener">${lab}</a>`:lab}).join('、'):''}
-function prefetch(team){team.forEach(m=>{if(manualPhoto(m.n))return;wiki(m).then(c=>{if(c){applyPhoto(m.n);credits()}})})}
+try{['idg-photo2','idg-wiki','idg-photos'].forEach(k=>localStorage.removeItem(k))}catch(e){}
 const PT={R:1,SR:3,SSR:6};
 const ALL=[];
 G.forEach(([g,cat,col,list])=>list.split(',').forEach(x=>{const[n,f='']=x.split(':');ALL.push({n,g,cat,col,r:f.includes('S')?'SSR':f.includes('s')?'SR':'R',leg:f.includes('!')})}));
@@ -338,11 +286,10 @@ function draw(){const out=[],used=new Set();for(let i=0;i<5;i++){let m,t=0;do{m=
  return out.map((m,i)=>({...m,center:i===c}))}
 const score=team=>Math.round(team.reduce((s,m)=>s+PT[m.r]*(m.center?1.5:1),0));
 function rankOf(p){let r=RANKS[0];RANKS.forEach(x=>{if(p>=x[0])r=x});return r}
-document.addEventListener('error',e=>{if(e.target&&e.target.classList&&e.target.classList.contains('photo'))e.target.remove()},true);
 
 function order(team){const c=team.find(m=>m.center),o=team.filter(m=>!m.center);return[o[0],o[1],c,o[2],o[3]]}
-function cardHTML(m,row,showC=true){const c=showC&&m.center,ph=photoOf(m.n);
- return `<div class="card ${m.r}${c?' c':''}${m.r==='SSR'?' landed':''}" data-n="${esc(m.n)}"${row?` style="grid-row:${row}"`:''}><div class="in" style="background:linear-gradient(170deg,${m.col},#1a0c22 95%)"><div class="ini">${esc([...m.n][0])}</div>${ph?`<img class="photo" alt="" referrerpolicy="no-referrer" src="${esc(ph)}">`:''}${c?'<span class="crown">CENTER</span>':''}<span class="rar">${m.r}</span>${m.leg?'<span class="leg">レジェンド</span>':''}<div class="nm"><b>${esc(m.n)}</b><small>${esc(m.g)}</small></div></div></div>`}
+function cardHTML(m,row,showC=true){const c=showC&&m.center;
+ return `<div class="card ${m.r}${c?' c':''}${m.r==='SSR'?' landed':''}"${row?` style="grid-row:${row}"`:''}><div class="in" style="background:linear-gradient(170deg,${m.col},#1a0c22 95%)"><div class="ini">${esc([...m.n][0])}</div>${c?'<span class="crown">CENTER</span>':''}<span class="rar">${m.r}</span>${m.leg?'<span class="leg">レジェンド</span>':''}<div class="nm"><b>${esc(m.n)}</b><small>${esc(m.g)}</small></div></div></div>`}
 const packHTML=i=>`<button type="button" class="card pack" data-open="${i}" aria-label="${i+1}枚目のパックを開ける"><span class="in"><span class="tear"></span><span class="pk">DREAM<br>PACK</span><span class="tap">タップで開封</span></span></button>`;
 let state=null;
 const narrow=()=>matchMedia('(max-width:700px)').matches;
@@ -354,10 +301,10 @@ function render(anim){const t=state.team,cards=$('cards');$('title').textContent
  if(narrow()){const c=t.find(m=>m.center),o=t.filter(m=>!m.center);cards.innerHTML=cardHTML(c,0)+o.map((m,i)=>cardHTML(m,i<2?2:3)).join('')}
  else cards.innerHTML=order(t).map(m=>cardHTML(m,0)).join('');
  const p=score(t),r=rankOf(p);$('rank').textContent=r[1];$('venue').textContent=r[2];$('vnote').textContent=r[3];$('pts').textContent=p;
- if(anim){const c=cards.querySelector('.card.c');if(c)c.classList.add('pop')}credits()}
+ if(anim){const c=cards.querySelector('.card.c');if(c)c.classList.add('pop')}}
 function commit(i){if(state.open[i])return;state.open[i]=true;const el=$('cards').children[i];
  if(el){const tmp=document.createElement('div');tmp.innerHTML=cardHTML(state.team[i],0,false);const card=tmp.firstChild;card.classList.add('pop');el.replaceWith(card)}
- credits();const left=state.open.filter(o=>!o).length;$('venue').textContent=left?`あと${left}枚`:'集計中…';
+ const left=state.open.filter(o=>!o).length;$('venue').textContent=left?`あと${left}枚`:'集計中…';
  if(!left)setTimeout(()=>{state.done=true;const c=state.team.find(x=>x.center);$('msg').textContent=`センターは ${c.n}！`;$('sub').textContent='5人のドリームメンバーが決定！';render(true);burst(innerWidth/2,innerHeight*.35,60,CONF,{spread:9})},700)}
 
 // ---- パーティクル ----
@@ -411,25 +358,22 @@ addEventListener('keydown',e=>{if(!rv.hidden&&(e.key==='Enter'||e.key===' '||e.k
 $('cards').addEventListener('click',e=>{const b=e.target.closest('[data-open]');if(b&&state&&!state.done&&!RV)reveal(+b.dataset.open)});
 $('all').addEventListener('click',()=>{state.team.forEach((m,i)=>{if(!state.open[i])setTimeout(()=>commit(i),i*200)})});
 $('f').addEventListener('submit',e=>{e.preventDefault();const name=$('gn').value.trim()||'名もなきドリームズ';
- state={name,team:draw(),open:[false,false,false,false,false],done:false};prefetch(state.team);$('sub').textContent='パックを1枚ずつタップして開封しよう';$('shot').hidden=true;$('msg').textContent='';render(false)});
+ state={name,team:draw(),open:[false,false,false,false,false],done:false};$('sub').textContent='パックを1枚ずつタップして開封しよう';$('shot').hidden=true;$('msg').textContent='';render(false)});
 let lastN=narrow();addEventListener('resize',()=>{if(narrow()!==lastN){lastN=narrow();if(state.done)render(false)}});
 
 // ---- 画像カード ----
 function rr(x,c,y,w,h,r){x.beginPath();x.roundRect(c,y,w,h,r)}
 function fit(x,txt,max,size,weight){let s=size;do{x.font=`${weight} ${s}px "M PLUS Rounded 1c",sans-serif`;s-=2}while(x.measureText(txt).width>max&&s>10)}
-let IMG={},failed=0;
-async function loadImgs(){IMG={};failed=0;await Promise.all(state.team.filter(m=>photoOf(m.n)).map(m=>new Promise(ok=>{const im=new Image();im.crossOrigin='anonymous';im.referrerPolicy='no-referrer';im.onload=()=>{IMG[m.n]=im;ok()};im.onerror=()=>{failed++;ok()};im.src=photoOf(m.n)})))}
 function frame(x,m,X,Y,W,H){let g;if(m.r==='SSR'){g=x.createLinearGradient(X,Y,X+W,Y+H);['#ff3d8b','#ffe14d','#4dffb0','#36d6e7','#b26bff'].forEach((c,i)=>g.addColorStop(i/4,c))}else if(m.r==='SR'){g=x.createLinearGradient(X,Y,X+W,Y+H);g.addColorStop(0,'#ffe14d');g.addColorStop(1,'#36d6e7')}else{g=x.createLinearGradient(X,Y,X,Y+H);g.addColorStop(0,'#e9e3ee');g.addColorStop(1,'#8f8597')}
  x.fillStyle=g;rr(x,X,Y,W,H,22);x.fill();const b=x.createLinearGradient(X,Y,X,Y+H);b.addColorStop(0,m.col);b.addColorStop(.95,'#1a0c22');x.fillStyle=b;rr(x,X+6,Y+6,W-12,H-12,17);x.fill();
- const im=IMG[m.n];if(im){x.save();rr(x,X+6,Y+6,W-12,H-12,17);x.clip();const iw=W-12,ih=H-12,s=Math.max(iw/im.width,ih/im.height);x.drawImage(im,X+6+(iw-im.width*s)/2,Y+6+(ih-im.height*s)*.22,im.width*s,im.height*s);x.restore()}
  x.textBaseline='middle';x.textAlign='center';
- if(!im){x.font=`800 ${W*.42}px "M PLUS Rounded 1c",sans-serif`;x.fillStyle='rgba(255,255,255,.95)';x.fillText([...m.n][0],X+W/2,Y+H*.44)}
+ {x.font=`800 ${W*.42}px "M PLUS Rounded 1c",sans-serif`;x.fillStyle='rgba(255,255,255,.95)';x.fillText([...m.n][0],X+W/2,Y+H*.44)}
  x.fillStyle='rgba(0,0,0,.5)';rr(x,X+18,Y+18,W*.3,W*.13,10);x.fill();x.fillStyle='#fff';fit(x,m.r,W*.26,W*.1,800);x.fillText(m.r,X+18+W*.15,Y+18+W*.067);
  x.fillStyle='rgba(10,4,16,.78)';rr(x,X+14,Y+H-W*.36,W-28,W*.36-14,12);x.fill();
  x.fillStyle='#fff4fa';fit(x,m.n,W-48,W*.13,800);x.fillText(m.n,X+W/2,Y+H-W*.24);x.fillStyle='#c9b5cf';fit(x,m.g,W-48,W*.075,500);x.fillText(m.g,X+W/2,Y+H-W*.11);
  if(m.center){x.fillStyle='#ffe14d';rr(x,X+W/2-90,Y-24,180,48,24);x.fill();x.fillStyle='#3a2400';x.font='800 26px "M PLUS Rounded 1c",sans-serif';x.fillText('CENTER',X+W/2,Y)}}
-function makeImage(){const cv=document.createElement('canvas');const cr=state.team.filter(m=>IMG[m.n]&&!manualPhoto(m.n)&&wikiOf(m.n));cv.width=1080;cv.height=1440+(cr.length?20+cr.length*30:0);const x=cv.getContext('2d');
- const bg=x.createRadialGradient(540,0,50,540,200,1100);bg.addColorStop(0,'#4a1f5a');bg.addColorStop(.6,'#1d0f28');bg.addColorStop(1,'#0f0716');x.fillStyle=bg;x.fillRect(0,0,1080,cv.height);
+function makeImage(){const cv=document.createElement('canvas');cv.width=1080;cv.height=1440;const x=cv.getContext('2d');
+ const bg=x.createRadialGradient(540,0,50,540,200,1100);bg.addColorStop(0,'#4a1f5a');bg.addColorStop(.6,'#1d0f28');bg.addColorStop(1,'#0f0716');x.fillStyle=bg;x.fillRect(0,0,1080,1440);
  x.textAlign='center';x.textBaseline='middle';x.fillStyle='#ff3d8b';x.font='800 30px "M PLUS Rounded 1c",sans-serif';x.fillText('アイドルドリームガチャ',540,70);
  x.fillStyle='#fff4fa';fit(x,state.name,960,72,800);x.fillText(state.name,540,150);
  const t=state.team,c=t.find(m=>m.center),o=t.filter(m=>!m.center);
@@ -440,15 +384,14 @@ function makeImage(){const cv=document.createElement('canvas');const cr=state.te
  x.textAlign='left';x.fillStyle='#c9b5cf';x.font='500 28px "Noto Sans JP",sans-serif';x.fillText('想定ステージ',380,1170);
  x.fillStyle='#fff4fa';fit(x,r[2],560,52,800);x.fillText(r[2],380,1228);x.fillStyle='#c9b5cf';x.font='500 26px "Noto Sans JP",sans-serif';x.fillText(`${r[3]} ・ グループ戦闘力 ${p}`,380,1285);
  x.textAlign='center';x.fillStyle='#8a7590';x.font='500 22px "Noto Sans JP",sans-serif';const ft='※非公式ファンメイド。レアリティはSNSフォロワー数による目安';fit(x,ft,980,22,500);x.fillText(ft,540,1395);
- cr.forEach((m,i)=>{const c=wikiOf(m.n),tx=`写真：${m.n} ／ ${c.a||'不明'} ／ ${c.l} ／ Wikimedia Commons`;x.fillStyle='#a593ab';fit(x,tx,980,20,500);x.fillText(tx,540,1450+i*30)});
  return cv}
 async function saveBlob(b){let dl=null;try{dl=window.claude&&window.claude.use?await window.claude.use('downloads'):null}catch(e){dl=null}
  if(dl){try{await dl.save({filename:'idol-dream-gacha.png',data:b});return'保存しました'}catch(e){return e&&e.code==='declined'?'保存をキャンセルしました':'ここでは保存できません。画像を長押し（右クリック）で保存してください'}}
  const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='idol-dream-gacha.png';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);return'保存しました（ダウンロードフォルダ）'}
-$('mk').addEventListener('click',async()=>{$('msg').textContent='画像を作っています…';await loadImgs();const cv=makeImage();let url;
+$('mk').addEventListener('click',async()=>{$('msg').textContent='画像を作っています…';const cv=makeImage();let url;
  try{url=cv.toDataURL('image/png')}catch(e){$('msg').textContent='写真の配信元の制限で画像カードを作れませんでした';return}
  const img=$('shot');img.src=url;img.hidden=false;
- const note=failed?`（${failed}人の写真は読み込めなかったため、画像カードでは頭文字表示です）`:'';
+ const note='';
  cv.toBlob(async b=>{const r=await saveBlob(b);$('msg').textContent=r+note},'image/png')});
 
 // ---- 表・一覧 ----
@@ -460,7 +403,7 @@ $('roster').innerHTML=cats.map(c=>`<h3>${esc(c)}</h3>`+G.filter(g=>g[1]===c).map
 // 見本の結果
 const f=n=>ALL.find(a=>a.n===n);
 state={name:'ミッドナイト☆ドロップス',team:[{...f('遠藤さくら'),center:true},f('森田ひかる'),f('月足天音'),f('佐々木舞香'),f('八木仁愛')].map(m=>({center:false,...m})),open:[true,true,true,true,true],done:true};
-render(false);prefetch(state.team);
+render(false);
 }
 </script>
 
