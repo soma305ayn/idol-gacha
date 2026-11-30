@@ -1,0 +1,411 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+</head>
+<body>
+<title>アイドルドリームガチャ</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800&family=Noto+Sans+JP:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE occasion: a gacha toy for idol fans, bright but tidy
+   IDEA a concert venue at showtime: packs are torn open under spotlights, the venue board names where this group would play
+   PICTURE the five-card stage, plus a full-screen reveal scene for each pack (rays, rainbow card, flip to the member)
+   COLOUR stage night #140b1c, light pink #ff3d8b leading, lemon #ffe14d for ranks, cyan #36d6e7 for SR
+   TYPE M PLUS Rounded 1c 800 display + Noto Sans JP text
+   LAYOUT laptop: title+input bar, stage full width, marquee under it; phone: packs 3+2, center card big, 4 cards 2x2 */
+:root{color-scheme:dark;--bg:#140b1c;--bg2:#21122d;--ink:#fff4fa;--mute:#c9b5cf;--pink:#ff3d8b;--lemon:#ffe14d;--cyan:#36d6e7;--line:#3a2547;--rainbow:linear-gradient(90deg,#ff3d8b,#ffe14d,#4dffb0,#36d6e7,#b26bff)}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{background:var(--bg)}
+body{color:var(--ink);font:16px/1.55 "Noto Sans JP",system-ui,sans-serif;overflow-x:clip;margin:0}
+.band{padding-block:clamp(20px,3vw,40px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px));max-width:1240px;margin:0 auto}
+h1{font:800 clamp(32px,5vw,50px)/1.05 "M PLUS Rounded 1c",sans-serif;letter-spacing:-.02em;margin:0 0 6px}
+h1 b{color:var(--pink)}
+.lead{color:var(--mute);margin:0 0 18px}
+form{display:flex;gap:10px;flex-wrap:wrap}
+input{flex:1 1 220px;font:16px "Noto Sans JP",sans-serif;padding:13px 16px;border-radius:14px;border:2px solid var(--line);background:var(--bg2);color:var(--ink)}
+input:focus{outline:none;border-color:var(--pink)}
+button{font:800 17px "M PLUS Rounded 1c",sans-serif;border:0;border-radius:14px;padding:13px 24px;cursor:pointer;min-height:48px}
+.go{background:var(--pink);color:#fff;box-shadow:0 4px 0 #a3134f}
+.go:active{transform:translateY(3px);box-shadow:0 1px 0 #a3134f}
+.ghost{background:var(--bg2);color:var(--ink);border:2px solid var(--line)}
+.stage{position:relative;margin-top:22px;border-radius:24px;padding:28px 18px 22px;background:radial-gradient(60% 70% at 50% 0%,#4a1f5a 0%,transparent 70%),linear-gradient(#1d0f28,#0f0716);border:1px solid var(--line);overflow:hidden}
+.gname{text-align:center;font:800 clamp(22px,3.4vw,34px)/1.1 "M PLUS Rounded 1c",sans-serif;margin:0 0 4px;overflow-wrap:anywhere}
+.sample{text-align:center;color:var(--mute);font-size:13px;margin:0 0 16px}
+.cards{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;align-items:end;max-width:900px;margin:0 auto}
+.card{position:relative;aspect-ratio:3/4;border-radius:14px;padding:3px;transition:transform .5s}
+.card.c{transform:translateY(-14px) scale(1.08);z-index:1}
+.card .in{position:absolute;inset:3px;border-radius:11px;padding:10px 8px;display:flex;flex-direction:column;justify-content:space-between;overflow:hidden}
+.card .in::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(135deg,rgba(255,255,255,.07) 0 6px,transparent 6px 14px);pointer-events:none;z-index:1}
+.card.R{background:linear-gradient(160deg,#e9e3ee,#8f8597)}
+.card.SR{background:linear-gradient(160deg,#ffe14d,#36d6e7)}
+.card.SSR{background:conic-gradient(from 30deg,#ff3d8b,#ffe14d,#4dffb0,#36d6e7,#b26bff,#ff3d8b)}
+.rar{font:800 15px "M PLUS Rounded 1c",sans-serif;align-self:flex-start;background:rgba(0,0,0,.5);color:#fff;border-radius:8px;padding:1px 8px;position:relative;z-index:2}
+.ini{position:absolute;inset:0;display:grid;place-items:center;font:800 clamp(34px,5vw,58px)/1 "M PLUS Rounded 1c",sans-serif;color:rgba(255,255,255,.95);text-shadow:0 2px 0 rgba(0,0,0,.25);padding-bottom:18%}
+.photo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 22%}
+.nm{position:relative;z-index:2;background:rgba(10,4,16,.75);border-radius:8px;padding:5px 6px;text-align:center}
+.nm b{display:block;font:800 clamp(13px,1.6vw,17px)/1.25 "M PLUS Rounded 1c",sans-serif;overflow-wrap:anywhere}
+.nm small{display:block;font-size:11px;color:var(--mute);line-height:1.3;overflow-wrap:anywhere}
+.crown{position:absolute;top:-13px;left:50%;transform:translateX(-50%);background:var(--lemon);color:#3a2400;font:800 12px "M PLUS Rounded 1c",sans-serif;padding:2px 10px;border-radius:99px;z-index:3;white-space:nowrap}
+.leg{position:absolute;right:8px;top:10px;z-index:2;font-size:11px;font-weight:700;background:#fff;color:#5a1a3a;border-radius:6px;padding:0 5px}
+.card.pop{animation:pop .45s ease-out}
+@keyframes pop{0%{transform:scale(.6);opacity:0}70%{transform:scale(1.06)}100%{transform:scale(1);opacity:1}}
+.card.c.pop{animation:popc .5s ease-out}
+@keyframes popc{0%{transform:translateY(-14px) scale(.7);opacity:0}100%{transform:translateY(-14px) scale(1.08);opacity:1}}
+.card.SSR.landed{box-shadow:0 0 22px rgba(255,61,139,.55),0 0 34px rgba(54,214,231,.35)}
+.card.pack{border:0;cursor:pointer;font:inherit;color:inherit;background:linear-gradient(160deg,#ff3d8b,#7a1d55)}
+.card.pack .in{background:repeating-linear-gradient(120deg,#3a1240 0 10px,#2a0d31 10px 20px);align-items:center;justify-content:center;gap:10px}
+.card.pack .in::after{background:linear-gradient(115deg,transparent 30%,rgba(255,255,255,.25) 45%,transparent 60%);background-size:250% 100%;animation:shine 2.4s linear infinite}
+@keyframes shine{0%{background-position:150% 0}100%{background-position:-100% 0}}
+.pk{font:800 clamp(18px,2.6vw,26px)/1.05 "M PLUS Rounded 1c",sans-serif;text-align:center;color:#fff;position:relative;z-index:2}
+.tap{font-size:12px;color:var(--mute);position:relative;z-index:2}
+.tear{position:absolute;left:0;right:0;top:0;height:16%;background:repeating-linear-gradient(90deg,#ff3d8b 0 8px,#ff79b0 8px 16px);border-bottom:2px dashed #fff4fa;z-index:2}
+.card.pack:hover{transform:translateY(-4px)}
+.card.pack:focus-visible{outline:3px solid var(--lemon);outline-offset:3px}
+.board{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:18px;align-items:center;margin:26px auto 0;max-width:900px;background:#0a0410;border:2px solid var(--lemon);border-radius:18px;padding:16px 20px;box-shadow:0 0 24px rgba(255,225,77,.18) inset}
+.board.wait .rank{color:var(--mute)}
+.rank{font:800 clamp(40px,6vw,64px)/1 "M PLUS Rounded 1c",sans-serif;color:var(--lemon);min-width:2.2ch;text-align:center}
+.venue small{color:var(--mute);font-size:13px;display:block}
+.venue b{font:800 clamp(20px,2.8vw,28px)/1.2 "M PLUS Rounded 1c",sans-serif;display:block}
+.venue span{font-size:14px;color:var(--mute)}
+.pts{text-align:right;font-size:13px;color:var(--mute);white-space:nowrap}
+.pts b{display:block;font:800 26px "M PLUS Rounded 1c",sans-serif;color:var(--ink)}
+.actions{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:18px}
+.msg{text-align:center;font-size:14px;color:var(--mute);min-height:1.5em;margin:10px 0 0}
+#shot{display:block;max-width:min(420px,100%);margin:16px auto 0;border-radius:14px;border:1px solid var(--line)}
+.info{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:24px}
+h2{font:800 22px/1.2 "M PLUS Rounded 1c",sans-serif;margin:0 0 10px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+td,th{padding:7px 6px;border-bottom:1px solid var(--line);text-align:left}
+td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+details{margin-top:18px;background:var(--bg2);border:1px solid var(--line);border-radius:14px;padding:12px 16px}
+summary{cursor:pointer;font-weight:700}
+.roster h3{font:800 16px "M PLUS Rounded 1c",sans-serif;margin:14px 0 4px;color:var(--pink)}
+.roster p{margin:0;font-size:14px;color:var(--mute)}
+.roster i{font-style:normal;color:var(--ink)}
+.note{font-size:13px;color:var(--mute)}
+
+/* ---- 開封シーン ---- */
+.rv{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(10px,2.5vh,22px);background:radial-gradient(circle at 50% 45%,#2b1238,#07030a 72%);overflow:hidden;cursor:pointer;user-select:none;-webkit-tap-highlight-color:transparent;--ray:rgba(255,255,255,.16);padding:env(safe-area-inset-top,0px) 16px env(safe-area-inset-bottom,0px)}
+.rv[data-r=SR]{--ray:rgba(255,215,64,.38)}
+#fx{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:6}
+.rays{position:absolute;left:50%;top:46%;width:240vmax;height:240vmax;margin:-120vmax 0 0 -120vmax;background:repeating-conic-gradient(var(--ray) 0 5deg,transparent 5deg 15deg);-webkit-mask:radial-gradient(circle,#000 0,transparent 42%);mask:radial-gradient(circle,#000 0,transparent 42%);opacity:.5;animation:spin 18s linear infinite;transition:opacity .4s;z-index:1}
+.rv.rainbow .rays{background:repeating-conic-gradient(rgba(255,61,139,.5) 0 5deg,transparent 5deg 12deg,rgba(255,225,77,.5) 12deg 17deg,transparent 17deg 24deg,rgba(54,214,231,.5) 24deg 29deg,transparent 29deg 36deg);animation-duration:6s}
+.rv[data-p=hold] .rays,.rv[data-p=flip] .rays,.rv[data-p=done] .rays{opacity:1}
+@keyframes spin{to{transform:rotate(360deg)}}
+.flash{position:absolute;inset:0;background:#fff;opacity:0;z-index:7;pointer-events:none}
+.flash.on{animation:flash .6s ease-out}
+@keyframes flash{0%{opacity:.95}100%{opacity:0}}
+.rvtag{position:relative;z-index:5;height:clamp(44px,9vh,80px);display:flex;flex-direction:column;align-items:center;justify-content:center;opacity:0}
+.rvtag b{font:800 clamp(40px,9vh,72px)/1 "M PLUS Rounded 1c",sans-serif;letter-spacing:.02em;color:#fff;text-shadow:0 0 18px rgba(255,255,255,.5)}
+.rvtag small{font:800 12px/1 "M PLUS Rounded 1c",sans-serif;color:var(--mute);margin-top:4px}
+.rv[data-r=SR] .rvtag b{color:var(--lemon);text-shadow:0 0 22px rgba(255,200,0,.7)}
+.rv[data-r=SSR] .rvtag b{background:var(--rainbow);-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none;filter:drop-shadow(0 0 12px rgba(255,255,255,.45))}
+.rv.tagon .rvtag{opacity:1;animation:stamp .45s cubic-bezier(.2,1.6,.4,1)}
+@keyframes stamp{0%{transform:scale(2.6);opacity:0}100%{transform:scale(1);opacity:1}}
+.rvbox{position:relative;z-index:4;width:min(64vw,300px,38vh);aspect-ratio:3/4;perspective:1200px}
+.rvpack{position:absolute;inset:0;border-radius:18px;background:linear-gradient(160deg,#ff3d8b,#7a1d55);padding:5px;transition:transform .35s ease-in,opacity .35s}
+.rvpack .in{position:absolute;inset:5px;border-radius:14px;background:repeating-linear-gradient(120deg,#3a1240 0 12px,#2a0d31 12px 24px);display:grid;place-items:center;overflow:hidden}
+.rvpack .pk{font-size:clamp(26px,5vh,40px)}
+.rvpack .tear{transition:transform .35s ease-in,opacity .35s}
+.rv[data-p=pack] .rvpack{animation:charge var(--pt,1.2s) ease-in forwards}
+@keyframes charge{0%{transform:scale(.5);opacity:0}12%{transform:scale(1);opacity:1}40%{transform:rotate(0)}50%{transform:rotate(-2deg)}55%{transform:rotate(2deg)}65%{transform:rotate(-3deg) scale(1.02)}70%{transform:rotate(3deg) scale(1.02)}78%{transform:rotate(-4deg) scale(1.04)}84%{transform:rotate(4deg) scale(1.05)}90%{transform:rotate(-5deg) scale(1.06)}95%{transform:rotate(5deg) scale(1.07)}100%{transform:rotate(0) scale(1.08)}}
+.rv.rainbow .rvpack{box-shadow:0 0 40px rgba(255,61,139,.8),0 0 70px rgba(54,214,231,.6)}
+.rv[data-r=SR]:not(.rainbow) .rvpack{box-shadow:0 0 36px rgba(255,215,64,.7)}
+.rv:not([data-p=pack]) .rvpack{opacity:0;transform:scale(1.5)}
+.rv:not([data-p=pack]) .rvpack .tear{transform:translate(40%,-200%) rotate(20deg);opacity:0}
+.rvcard{position:absolute;inset:0;transform-style:preserve-3d;opacity:0}
+.rv[data-p=burst] .rvcard{opacity:1;animation:fly .95s cubic-bezier(.15,.85,.25,1) forwards}
+@keyframes fly{0%{transform:translateY(30%) scale(.15) rotateY(0)}100%{transform:translateY(0) scale(1) rotateY(1080deg)}}
+.rv[data-p=hold] .rvcard{opacity:1;animation:hover 1s ease-in-out infinite alternate}
+@keyframes hover{0%{transform:translateY(0) rotateZ(-1deg)}100%{transform:translateY(-10px) rotateZ(1deg)}}
+.rv[data-p=flip] .rvcard,.rv[data-p=done] .rvcard{opacity:1;transform:rotateY(180deg);transition:transform .75s cubic-bezier(.3,1.35,.5,1)}
+.face{position:absolute;inset:0;border-radius:18px;-webkit-backface-visibility:hidden;backface-visibility:hidden;overflow:hidden}
+.face.front{transform:rotateY(180deg)}
+.face.back{display:grid;place-items:center;background:linear-gradient(135deg,#f6f3f9,#9a90a3 48%,#ece6f1 52%,#8f8597)}
+.face.back::before{content:"";position:absolute;inset:8px;border-radius:12px;border:2px solid rgba(255,255,255,.7)}
+.face.back svg{width:46%;position:relative;z-index:1;filter:drop-shadow(0 2px 6px rgba(0,0,0,.25))}
+.rv[data-r=SR] .face.back{background:linear-gradient(135deg,#fff3a0,#e0a400 45%,#fff6b8 52%,#b37800)}
+.rv[data-r=SSR] .face.back{background:#000}
+.rv[data-r=SSR] .face.back::after{content:"";position:absolute;inset:-60%;background:conic-gradient(#ff3d8b,#ffe14d,#4dffb0,#36d6e7,#b26bff,#ff3d8b);animation:spin 1.6s linear infinite;z-index:0}
+.rv[data-r=SSR] .face.back::before{z-index:1;border-color:#fff}
+.face.back .glint{position:absolute;inset:0;z-index:2;background:linear-gradient(115deg,transparent 35%,rgba(255,255,255,.65) 48%,transparent 60%);background-size:260% 100%;animation:shine 1.3s linear infinite}
+.face.front .card{position:absolute;inset:0;aspect-ratio:auto;border-radius:18px;padding:5px;transition:none}
+.face.front .card .in{inset:5px;border-radius:14px;padding:14px 12px}
+.face.front .ini{font-size:clamp(70px,14vh,120px)}
+.face.front .rar{font-size:20px}
+.face.front .nm b{font-size:clamp(20px,3.4vh,28px)}
+.face.front .nm small{font-size:13px}
+.rvcap{position:relative;z-index:5;text-align:center;min-height:3.4em;opacity:0;transform:translateY(10px);transition:opacity .4s .25s,transform .4s .25s}
+.rv[data-p=done] .rvcap{opacity:1;transform:none}
+.rvcap b{display:block;font:800 clamp(24px,4.4vh,36px)/1.15 "M PLUS Rounded 1c",sans-serif}
+.rvcap span{color:var(--mute);font-size:14px}
+.rvhint{position:relative;z-index:5;font-size:13px;color:var(--mute);margin:0}
+.rvskip{position:absolute;z-index:8;right:max(16px,env(safe-area-inset-right,0px));top:calc(env(safe-area-inset-top,0px) + 14px);font-size:14px;min-height:40px;padding:8px 16px;background:rgba(255,255,255,.1);color:#fff;border:1px solid rgba(255,255,255,.25)}
+.rv[data-p=done] .rvskip{display:none}
+
+@media(max-width:700px){
+.cards{grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;max-width:420px}
+.card.c{grid-column:2 / span 2;grid-row:1;transform:none;margin-bottom:12px}
+.card.c.pop{animation:pop .45s ease-out}
+.card:not(.c){grid-column:span 2}
+.cards.packing{grid-template-columns:repeat(6,minmax(0,1fr))}
+.cards.packing>.card{grid-column:span 2;grid-row:auto}
+.cards.packing>:nth-child(4){grid-column:2 / span 2}
+.cards.packing>:nth-child(5){grid-column:4 / span 2}
+.board{grid-template-columns:auto minmax(0,1fr)}
+.pts{grid-column:1 / -1;text-align:left;display:flex;gap:8px;align-items:baseline}
+.pts b{display:inline;font-size:20px}
+.info{grid-template-columns:minmax(0,1fr)}
+}
+@media(prefers-reduced-motion:reduce){.card.pop,.card.c.pop,.card.pack .in::after,.rays,.face.back::after,.face.back .glint{animation:none}}
+</style>
+
+<div class="band">
+  <h1>アイドル<b>ドリーム</b>ガチャ</h1>
+  <p class="lead">グループ名を入れて引くと、実在アイドル5人の「夢のグループ」が完成。現役もレジェンドも混ざって出ます。</p>
+  <form id="f">
+    <input id="gn" maxlength="24" placeholder="グループ名（例：ミッドナイト☆ドロップス）" aria-label="グループ名">
+    <button class="go" id="go" type="submit">5連ガチャを引く</button>
+  </form>
+
+  <section class="stage" aria-live="polite">
+    <p class="gname" id="title">ミッドナイト☆ドロップス</p>
+    <p class="sample" id="sub">見本の結果です。グループ名を入れて引いてみてください</p>
+    <div class="cards" id="cards"></div>
+    <div class="board" id="board">
+      <div class="rank" id="rank">S</div>
+      <div class="venue"><small>想定ステージ</small><b id="venue">さいたまスーパーアリーナ</b><span id="vnote"></span></div>
+      <div class="pts">グループ戦闘力<b id="pts">0</b></div>
+    </div>
+    <div class="actions">
+      <button class="go" id="all" type="button" hidden>まとめて開封</button>
+      <button class="ghost" id="mk" type="button">結果を画像カードにする</button>
+    </div>
+    <p class="msg" id="msg"></p>
+    <img id="shot" alt="ガチャ結果の画像カード" hidden>
+  </section>
+</div>
+
+<div class="band">
+  <div class="info">
+    <div>
+      <h2>排出率とランク</h2>
+      <table>
+        <tr><th>レアリティ</th><th>目安</th><th class="n">確率</th></tr>
+        <tr><td>SSR</td><td>SNSフォロワー数がトップ級</td><td class="n">8%</td></tr>
+        <tr><td>SR</td><td>フォロワー数が多い人気メンバー</td><td class="n">27%</td></tr>
+        <tr><td>R</td><td>それ以外</td><td class="n">65%</td></tr>
+      </table>
+      <p class="note">5枚目はSR以上確定。センターは引いた中で一番レアな人から選ばれます。パックの光が金色ならSR以上、さらに虹色に変わればSSR。</p>
+    </div>
+    <div>
+      <h2>グループ戦闘力 → 想定ステージ</h2>
+      <table id="rtable"></table>
+      <p class="note">R=1点、SR=3点、SSR=6点、センターはさらに×1.5。</p>
+    </div>
+  </div>
+  <details>
+    <summary id="rsum">収録メンバー一覧</summary>
+    <div class="roster" id="roster"></div>
+  </details>
+  <p class="note">レアリティはInstagram・TikTok・Xのフォロワー数をもとにしたおおよその区分で、リアルタイムの数値ではありません。所属は在籍当時のグループを含みます。写真は photos.js に登録したメンバーだけ表示されます。非公式のファンメイドアプリで、各グループ・事務所とは関係ありません。</p>
+</div>
+
+<div class="rv" id="rv" role="dialog" aria-modal="true" aria-label="パック開封" hidden>
+  <div class="rays"></div>
+  <canvas id="fx"></canvas>
+  <div class="flash" id="flash"></div>
+  <button class="rvskip" id="rvskip" type="button">スキップ</button>
+  <div class="rvtag" id="rvtag"><b></b><small></small></div>
+  <div class="rvbox">
+    <div class="rvpack"><span class="in"><span class="tear"></span><span class="pk">DREAM<br>PACK</span></span></div>
+    <div class="rvcard">
+      <div class="face back"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 4l13 30 32 3-24 21 7 32-28-17-28 17 7-32L5 37l32-3z" fill="#fff"/></svg><span class="glint"></span></div>
+      <div class="face front" id="rvfront"></div>
+    </div>
+  </div>
+  <div class="rvcap" id="rvcap"><b></b><span></span></div>
+  <p class="rvhint" id="rvhint">タップでスキップ</p>
+</div>
+
+<script src="photos.js"></script>
+<script>
+{
+// S = SSR, s = SR, 無印 = R, ! = レジェンド表示
+const G=[
+['乃木坂46','坂道','#8a2a9c','白石麻衣:S,西野七瀬:S,齋藤飛鳥:S,山下美月:S,生田絵梨花:s,橋本奈々未:s,松村沙友理:s,秋元真夏:s,高山一実:s,堀未央奈:s,与田祐希:s,星野みなみ:s,生駒里奈:s,大園桃子:s,久保史緒里:s,梅澤美波:s,遠藤さくら:s,賀喜遥香:s,筒井あやめ:s,井上和:s,田村真佑,弓木奈於,五百城茉央,中西アルノ,一ノ瀬美空,川﨑桜,菅原咲月,冨里奈央,池田瑛紗,小川彩'],
+['櫻坂46','坂道','#f19db5','森田ひかる:s,藤吉夏鈴:s,山﨑天:s,田村保乃:s,守屋麗奈:s,小林由依:s,渡邉理佐:s,菅井友香:s,小池美波,大園玲,井上梨名,武元唯衣,松田里奈,谷口愛季,村井優,的野美青,山下瞳月,石森璃花'],
+['欅坂46','坂道','#3e9b5a','平手友梨奈:S,長濱ねる:s,今泉佑唯:s,志田愛佳'],
+['日向坂46','坂道','#4fb4e6','齊藤京子:s,加藤史帆:s,小坂菜緒:s,金村美玖:s,佐々木美玲:s,渡邉美穂:s,影山優佳:s,佐々木久美,丹生明里,河田陽菜,上村ひなの,正源司陽子,藤嶌果歩,松田好花,東村芽依,高本彩花'],
+['AKB48','48グループ','#e8418f','前田敦子:S,大島優子:S,板野友美:S,小嶋陽菜:S,篠田麻里子:s,高橋みなみ:s,渡辺麻友:s,柏木由紀:s,島崎遥香:s,川栄李奈:s,本田仁美:s,岡田奈々,向井地美音,小栗有以,倉野尾成美,北原里英'],
+['SKE48','48グループ','#f39a1e','松井珠理奈:s,松井玲奈:s,須田亜香里:s,荒井優希'],
+['NMB48','48グループ','#f2c94c','山本彩:s,白間美瑠:s,吉田朱里:s,渋谷凪咲:s,上西怜'],
+['HKT48','48グループ','#222','指原莉乃:S,宮脇咲良:S,矢吹奈子:s,田中美久:s,運上弘菜'],
+['NGT48','48グループ','#d33','荻野由佳,本間日陽'],
+['STU48','48グループ','#4aa8c9','瀧野由美子,石田千穂'],
+['=LOVE','イコノイジョイ','#ef7fb1','齊藤なぎさ:s,佐々木舞香:s,大谷映美里,大場花菜,音嶋莉沙,髙松瞳,瀧脇笙古,野口衣織,諸橋沙夏,山本杏奈'],
+['≠ME','イコノイジョイ','#3fb9a7','冨田菜々風,鈴木瞳美,谷崎早耶,尾木波菜,蟹沢萌子,河口夏音,川中子奈月心,櫻井もも,菅波美玲,落合希来里'],
+['≒JOY','イコノイジョイ','#f6a33b','逢田珠里依,天野香乃愛,市原愛弓,江角怜音,大信田美月,大西葵,小澤愛実,高橋舞,藤沢莉子,村山結香,山田杏佳,山野愛月'],
+['FRUITS ZIPPER','カワラボ','#ff5fa2','月足天音:s,鎮西寿々歌:s,櫻井優衣:s,仲川瑠夏:s,真中まな:s,松本かれん:s,早瀬ノエル:s'],
+['CANDY TUNE','カワラボ','#ff9bd0','福山梨乃,村川緋杏,小川奈々子,立花琴未,宮野静,桐原美月,南なつ'],
+['SWEET STEADY','カワラボ','#7cc6f2','奥田彩友,栗田なつか,白石まゆみ,塩川莉世,庄司なぎさ,山内咲奈,音井結衣'],
+['CUTIE STREET','カワラボ','#f5c33b','佐野愛花,板倉可奈,増田彩乃,古澤里紗,川本笑瑠,梅田みゆ,真鍋凪咲,桜庭遥花'],
+['iLiFE!','ヒロインズ','#ff7ac6','心花りり,あいす,福丸うさ,若葉のあ,空詩かれん,虹羽みに,純嶺みき,小熊まむ,真守みゅう'],
+['夜光性アミューズ','ヒロインズ','#6a5bd6','みぽたぽた:s,白空こあい,ふてこ,炎谷莉奈'],
+['僕が見たかった青空','僕青','#3a7bd5','八木仁愛,早﨑すずき,塩釜菜那,金澤亜美,柳堀花怜,長谷川稀未,青木宙帆,秋田莉杏,杉浦英恋,萩原心花,西森杏弥,岩本理瑚'],
+['Rain Tree','Rain Tree','#2fa38a','綾瀬ことり,遠藤莉乃,加藤柊,佐藤莉華,鈴野みお,新野楓果,橋本真希,黒澤禾恋'],
+['WHITE SCORPION','WHITE SCORPION','#b0b6c2','HANNA,NATSU,NAVI,NICO,COCO,ALLY,ACE,AOI,CHOCO,ACO,MOMO'],
+['高嶺のなでしこ','その他','#e45d8c','籾山ひめり,橋本桃呼,城月菜央,涼海すう,日向端ひな,葉月紗蘭,東山恵里沙'],
+['超ときめき♡宣伝部','その他','#ff6f91','辻野かなみ,坂井仁香,小泉遥香,杏ジュリア,吉川ひより,菅田愛貴'],
+['ももいろクローバーZ','その他','#e83e5c','百田夏菜子:s,佐々木彩夏:s,玉井詩織,高城れに'],
+['モーニング娘。','レジェンド','#d9415e','後藤真希:S!,辻希美:S!,安倍なつみ:s!,道重さゆみ:s!,高橋愛:s!,加護亜依:s!,譜久村聖'],
+['ソロアイドル','レジェンド','#c79a3b','松浦亜弥:s!,松田聖子:s!,中森明菜:s!,小泉今日子:s!,山口百恵:s!,森高千里:s!']
+];
+const PHOTOS=(window.IDOL_PHOTOS&&typeof window.IDOL_PHOTOS==='object')?window.IDOL_PHOTOS:{};
+const photoOf=n=>{const u=PHOTOS[n];if(typeof u!=='string'||!u.trim())return'';return /^https:\/\//i.test(u)||!/^[a-z][a-z0-9+.-]*:/i.test(u)?u.trim():''};
+const PT={R:1,SR:3,SSR:6};
+const ALL=[];
+G.forEach(([g,cat,col,list])=>list.split(',').forEach(x=>{const[n,f='']=x.split(':');ALL.push({n,g,cat,col,r:f.includes('S')?'SSR':f.includes('s')?'SR':'R',leg:f.includes('!')})}));
+const POOL={R:ALL.filter(a=>a.r==='R'),SR:ALL.filter(a=>a.r==='SR'),SSR:ALL.filter(a=>a.r==='SSR')};
+const RANKS=[[0,'C','渋谷のライブハウス','キャパ約500人'],[10,'B','Zepp Haneda','キャパ約2,900人'],[13,'A','日本武道館','キャパ約1万人'],[17,'A+','横浜アリーナ','キャパ約1.7万人'],[21,'S','さいたまスーパーアリーナ','キャパ約3.7万人'],[27,'S+','東京ドーム','キャパ約5.5万人'],[33,'SS','国立競技場','キャパ約7万人']];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const roll=min=>{const x=Math.random();let r=x<.08?'SSR':x<.35?'SR':'R';if(min==='SR'&&r==='R')r=Math.random()<.23?'SSR':'SR';return r};
+function draw(){const out=[],used=new Set();for(let i=0;i<5;i++){let m,t=0;do{m=pick(POOL[roll(i===4?'SR':'')]);t++}while(used.has(m.n)&&t<50);used.add(m.n);out.push(m)}
+ const top=Math.max(...out.map(m=>PT[m.r]));const cands=out.map((m,i)=>i).filter(i=>PT[out[i].r]===top);const c=pick(cands);
+ return out.map((m,i)=>({...m,center:i===c}))}
+const score=team=>Math.round(team.reduce((s,m)=>s+PT[m.r]*(m.center?1.5:1),0));
+function rankOf(p){let r=RANKS[0];RANKS.forEach(x=>{if(p>=x[0])r=x});return r}
+document.addEventListener('error',e=>{if(e.target&&e.target.classList&&e.target.classList.contains('photo'))e.target.remove()},true);
+
+function order(team){const c=team.find(m=>m.center),o=team.filter(m=>!m.center);return[o[0],o[1],c,o[2],o[3]]}
+function cardHTML(m,row,showC=true){const c=showC&&m.center,ph=photoOf(m.n);
+ return `<div class="card ${m.r}${c?' c':''}${m.r==='SSR'?' landed':''}"${row?` style="grid-row:${row}"`:''}><div class="in" style="background:linear-gradient(170deg,${m.col},#1a0c22 95%)"><div class="ini">${esc([...m.n][0])}</div>${ph?`<img class="photo" alt="" referrerpolicy="no-referrer" src="${esc(ph)}">`:''}${c?'<span class="crown">CENTER</span>':''}<span class="rar">${m.r}</span>${m.leg?'<span class="leg">レジェンド</span>':''}<div class="nm"><b>${esc(m.n)}</b><small>${esc(m.g)}</small></div></div></div>`}
+const packHTML=i=>`<button type="button" class="card pack" data-open="${i}" aria-label="${i+1}枚目のパックを開ける"><span class="in"><span class="tear"></span><span class="pk">DREAM<br>PACK</span><span class="tap">タップで開封</span></span></button>`;
+let state=null;
+const narrow=()=>matchMedia('(max-width:700px)').matches;
+function render(anim){const t=state.team,cards=$('cards');$('title').textContent=state.name;
+ if(!state.done){cards.className='cards packing';cards.innerHTML=t.map((m,i)=>state.open[i]?cardHTML(m,0,false):packHTML(i)).join('');
+  const left=state.open.filter(o=>!o).length;$('board').classList.add('wait');$('rank').textContent='?';$('venue').textContent=`あと${left}枚`;$('vnote').textContent='全部開けるとセンターとステージが決まります';$('pts').textContent='—';
+  $('all').hidden=false;$('mk').hidden=true;return}
+ cards.className='cards';$('all').hidden=true;$('mk').hidden=false;$('board').classList.remove('wait');
+ if(narrow()){const c=t.find(m=>m.center),o=t.filter(m=>!m.center);cards.innerHTML=cardHTML(c,0)+o.map((m,i)=>cardHTML(m,i<2?2:3)).join('')}
+ else cards.innerHTML=order(t).map(m=>cardHTML(m,0)).join('');
+ const p=score(t),r=rankOf(p);$('rank').textContent=r[1];$('venue').textContent=r[2];$('vnote').textContent=r[3];$('pts').textContent=p;
+ if(anim){const c=cards.querySelector('.card.c');if(c)c.classList.add('pop')}}
+function commit(i){if(state.open[i])return;state.open[i]=true;const el=$('cards').children[i];
+ if(el){const tmp=document.createElement('div');tmp.innerHTML=cardHTML(state.team[i],0,false);const card=tmp.firstChild;card.classList.add('pop');el.replaceWith(card)}
+ const left=state.open.filter(o=>!o).length;$('venue').textContent=left?`あと${left}枚`:'集計中…';
+ if(!left)setTimeout(()=>{state.done=true;const c=state.team.find(x=>x.center);$('msg').textContent=`センターは ${c.n}！`;$('sub').textContent='5人のドリームメンバーが決定！';render(true);burst(innerWidth/2,innerHeight*.35,60,CONF,{spread:9})},700)}
+
+// ---- パーティクル ----
+const fx=$('fx'),cx=fx.getContext('2d');let parts=[],raf=0,sparkle=0;
+const CONF=['#ff3d8b','#ffe14d','#4dffb0','#36d6e7','#b26bff','#ffffff'],GOLD=['#ffe14d','#fff3a0','#ffb800','#ffffff'],SILV=['#ffffff','#e9e3ee','#c9b5cf'];
+function sizeFx(){const d=Math.min(devicePixelRatio||1,2);fx.width=innerWidth*d;fx.height=innerHeight*d;cx.setTransform(d,0,0,d,0,0)}
+function burst(x,y,n,cols,o={}){if(reduce)return;const sp=o.spread||7;for(let k=0;k<n;k++){const a=Math.random()*Math.PI*2,v=sp*(.35+Math.random());parts.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-(o.up||2),g:o.g??.16,life:1,dec:.008+Math.random()*.012,rot:Math.random()*6,vr:(Math.random()-.5)*.3,s:o.size||(4+Math.random()*6),c:pick(cols),star:o.star||Math.random()<.25})}if(!raf)raf=requestAnimationFrame(tick)}
+function star(x,y,r){cx.beginPath();for(let k=0;k<8;k++){const rr=k%2?r*.38:r,a=k*Math.PI/4;cx.lineTo(x+Math.cos(a)*rr,y+Math.sin(a)*rr)}cx.closePath();cx.fill()}
+function tick(){cx.clearRect(0,0,innerWidth,innerHeight);
+ if(sparkle){for(let k=0;k<sparkle;k++)parts.push({x:Math.random()*innerWidth,y:Math.random()*innerHeight,vx:0,vy:-.3,g:0,life:1,dec:.025,rot:0,vr:.05,s:3+Math.random()*7,c:pick(CONF),star:true})}
+ parts=parts.filter(p=>p.life>0);
+ for(const p of parts){p.vy+=p.g;p.vx*=.985;p.x+=p.vx;p.y+=p.vy;p.rot+=p.vr;p.life-=p.dec;cx.globalAlpha=Math.max(p.life,0);cx.fillStyle=p.c;
+  if(p.star)star(p.x,p.y,p.s*(p.g?1:Math.sin(p.life*Math.PI)));else{cx.save();cx.translate(p.x,p.y);cx.rotate(p.rot);cx.fillRect(-p.s/2,-p.s/4,p.s,p.s/2);cx.restore()}}
+ cx.globalAlpha=1;raf=(parts.length||sparkle)?requestAnimationFrame(tick):0}
+addEventListener('resize',sizeFx);sizeFx();
+
+// ---- 開封シーン ----
+const rv=$('rv');let RV=null;
+const flash=()=>{const f=$('flash');f.classList.remove('on');void f.offsetWidth;f.classList.add('on')};
+function boxCenter(){const b=rv.querySelector('.rvbox').getBoundingClientRect();return[b.left+b.width/2,b.top+b.height/2]}
+function setTag(m){rv.querySelector('.rvtag b').textContent=m.r;rv.querySelector('.rvtag small').textContent=m.r==='SSR'?'SUPER SPECIAL RARE':m.r==='SR'?'SUPER RARE':'RARE';rv.classList.add('tagon')}
+function finale(m){const[x,y]=boxCenter();
+ if(m.r==='SSR'){burst(x,y,140,CONF,{spread:12,up:3});setTimeout(()=>burst(innerWidth*.2,innerHeight,60,CONF,{spread:10,up:9}),200);setTimeout(()=>burst(innerWidth*.8,innerHeight,60,CONF,{spread:10,up:9}),350);sparkle=2;if(!raf)raf=requestAnimationFrame(tick)}
+ else if(m.r==='SR')burst(x,y,70,GOLD,{spread:9,star:true});else burst(x,y,26,SILV,{spread:6})}
+function finish(){const m=RV.m;clearTimeout(RV.t);rv.dataset.r=m.r;rv.classList.toggle('rainbow',m.r==='SSR');rv.dataset.p='done';setTag(m);$('rvhint').textContent='タップで次へ';finale(m)}
+async function reveal(i){const m=state.team[i];RV={i,m,skip:false};const tok=RV;
+ const w=ms=>new Promise(r=>{tok.t=setTimeout(r,ms);tok.r=r});
+ $('rvfront').innerHTML=cardHTML(m,0,false).replace(' landed','');
+ rv.querySelector('#rvcap b').textContent=m.n;rv.querySelector('#rvcap span').textContent=m.g+(m.leg?'（レジェンド）':'');
+ rv.dataset.r='R';rv.classList.remove('rainbow','tagon');rv.dataset.p='pack';$('rvhint').textContent='タップでスキップ';parts=[];sparkle=0;
+ rv.style.setProperty('--pt',m.r==='SSR'?'1.9s':m.r==='SR'?'1.4s':'1s');rv.hidden=false;$('rvskip').focus({preventScroll:true});
+ if(reduce)return finish();
+ const[x,y]=boxCenter();
+ if(m.r==='R'){await w(1000)}
+ else{await w(700);if(tok.skip)return;rv.dataset.r='SR';burst(x,y,24,GOLD,{spread:5,star:true});
+  await w(m.r==='SSR'?650:700);if(tok.skip)return;
+  if(m.r==='SSR'){rv.dataset.r='SSR';rv.classList.add('rainbow');flash();burst(x,y,50,CONF,{spread:8,star:true});await w(550)}}
+ if(tok.skip)return;
+ rv.dataset.p='burst';flash();burst(x,y,m.r==='SSR'?90:m.r==='SR'?50:24,m.r==='SSR'?CONF:m.r==='SR'?GOLD:SILV,{spread:m.r==='R'?6:10});
+ await w(950);if(tok.skip)return;
+ rv.dataset.p='hold';setTag(m);if(m.r==='SSR'){sparkle=1;if(!raf)raf=requestAnimationFrame(tick)}
+ await w(m.r==='SSR'?1300:m.r==='SR'?900:550);if(tok.skip)return;
+ rv.dataset.p='flip';await w(450);if(tok.skip)return;finish()}
+function rvTap(){if(!RV)return;if(rv.dataset.p!=='done'){RV.skip=true;finish();return}
+ const i=RV.i;RV=null;rv.hidden=true;sparkle=0;parts=[];cx.clearRect(0,0,innerWidth,innerHeight);commit(i);
+ const m=state.team[i];if(m.r!=='R')$('msg').textContent=`${m.r}！ ${m.n}（${m.g}）`;
+ const nx=$('cards').querySelector('[data-open]');if(nx)nx.focus({preventScroll:true})}
+rv.addEventListener('click',rvTap);
+addEventListener('keydown',e=>{if(!rv.hidden&&(e.key==='Enter'||e.key===' '||e.key==='Escape')){e.preventDefault();rvTap()}});
+
+$('cards').addEventListener('click',e=>{const b=e.target.closest('[data-open]');if(b&&state&&!state.done&&!RV)reveal(+b.dataset.open)});
+$('all').addEventListener('click',()=>{state.team.forEach((m,i)=>{if(!state.open[i])setTimeout(()=>commit(i),i*200)})});
+$('f').addEventListener('submit',e=>{e.preventDefault();const name=$('gn').value.trim()||'名もなきドリームズ';
+ state={name,team:draw(),open:[false,false,false,false,false],done:false};$('sub').textContent='パックを1枚ずつタップして開封しよう';$('shot').hidden=true;$('msg').textContent='';render(false)});
+let lastN=narrow();addEventListener('resize',()=>{if(narrow()!==lastN){lastN=narrow();if(state.done)render(false)}});
+
+// ---- 画像カード ----
+function rr(x,c,y,w,h,r){x.beginPath();x.roundRect(c,y,w,h,r)}
+function fit(x,txt,max,size,weight){let s=size;do{x.font=`${weight} ${s}px "M PLUS Rounded 1c",sans-serif`;s-=2}while(x.measureText(txt).width>max&&s>10)}
+let IMG={},failed=0;
+async function loadImgs(){IMG={};failed=0;await Promise.all(state.team.filter(m=>photoOf(m.n)).map(m=>new Promise(ok=>{const im=new Image();im.crossOrigin='anonymous';im.referrerPolicy='no-referrer';im.onload=()=>{IMG[m.n]=im;ok()};im.onerror=()=>{failed++;ok()};im.src=photoOf(m.n)})))}
+function frame(x,m,X,Y,W,H){let g;if(m.r==='SSR'){g=x.createLinearGradient(X,Y,X+W,Y+H);['#ff3d8b','#ffe14d','#4dffb0','#36d6e7','#b26bff'].forEach((c,i)=>g.addColorStop(i/4,c))}else if(m.r==='SR'){g=x.createLinearGradient(X,Y,X+W,Y+H);g.addColorStop(0,'#ffe14d');g.addColorStop(1,'#36d6e7')}else{g=x.createLinearGradient(X,Y,X,Y+H);g.addColorStop(0,'#e9e3ee');g.addColorStop(1,'#8f8597')}
+ x.fillStyle=g;rr(x,X,Y,W,H,22);x.fill();const b=x.createLinearGradient(X,Y,X,Y+H);b.addColorStop(0,m.col);b.addColorStop(.95,'#1a0c22');x.fillStyle=b;rr(x,X+6,Y+6,W-12,H-12,17);x.fill();
+ const im=IMG[m.n];if(im){x.save();rr(x,X+6,Y+6,W-12,H-12,17);x.clip();const iw=W-12,ih=H-12,s=Math.max(iw/im.width,ih/im.height);x.drawImage(im,X+6+(iw-im.width*s)/2,Y+6+(ih-im.height*s)*.22,im.width*s,im.height*s);x.restore()}
+ x.textBaseline='middle';x.textAlign='center';
+ if(!im){x.font=`800 ${W*.42}px "M PLUS Rounded 1c",sans-serif`;x.fillStyle='rgba(255,255,255,.95)';x.fillText([...m.n][0],X+W/2,Y+H*.44)}
+ x.fillStyle='rgba(0,0,0,.5)';rr(x,X+18,Y+18,W*.3,W*.13,10);x.fill();x.fillStyle='#fff';fit(x,m.r,W*.26,W*.1,800);x.fillText(m.r,X+18+W*.15,Y+18+W*.067);
+ x.fillStyle='rgba(10,4,16,.78)';rr(x,X+14,Y+H-W*.36,W-28,W*.36-14,12);x.fill();
+ x.fillStyle='#fff4fa';fit(x,m.n,W-48,W*.13,800);x.fillText(m.n,X+W/2,Y+H-W*.24);x.fillStyle='#c9b5cf';fit(x,m.g,W-48,W*.075,500);x.fillText(m.g,X+W/2,Y+H-W*.11);
+ if(m.center){x.fillStyle='#ffe14d';rr(x,X+W/2-90,Y-24,180,48,24);x.fill();x.fillStyle='#3a2400';x.font='800 26px "M PLUS Rounded 1c",sans-serif';x.fillText('CENTER',X+W/2,Y)}}
+function makeImage(){const cv=document.createElement('canvas');cv.width=1080;cv.height=1440;const x=cv.getContext('2d');
+ const bg=x.createRadialGradient(540,0,50,540,200,1100);bg.addColorStop(0,'#4a1f5a');bg.addColorStop(.6,'#1d0f28');bg.addColorStop(1,'#0f0716');x.fillStyle=bg;x.fillRect(0,0,1080,1440);
+ x.textAlign='center';x.textBaseline='middle';x.fillStyle='#ff3d8b';x.font='800 30px "M PLUS Rounded 1c",sans-serif';x.fillText('アイドルドリームガチャ',540,70);
+ x.fillStyle='#fff4fa';fit(x,state.name,960,72,800);x.fillText(state.name,540,150);
+ const t=state.team,c=t.find(m=>m.center),o=t.filter(m=>!m.center);
+ frame(x,c,540-170,240,340,453);
+ const w=225,h=300,gap=26,sx=(1080-(w*4+gap*3))/2;o.forEach((m,i)=>frame(x,m,sx+i*(w+gap),740,w,h));
+ const p=score(t),r=rankOf(p);x.fillStyle='#0a0410';rr(x,90,1110,900,230,28);x.fill();x.strokeStyle='#ffe14d';x.lineWidth=5;x.stroke();
+ x.fillStyle='#ffe14d';x.font='800 120px "M PLUS Rounded 1c",sans-serif';x.fillText(r[1],240,1225);
+ x.textAlign='left';x.fillStyle='#c9b5cf';x.font='500 28px "Noto Sans JP",sans-serif';x.fillText('想定ステージ',380,1170);
+ x.fillStyle='#fff4fa';fit(x,r[2],560,52,800);x.fillText(r[2],380,1228);x.fillStyle='#c9b5cf';x.font='500 26px "Noto Sans JP",sans-serif';x.fillText(`${r[3]} ・ グループ戦闘力 ${p}`,380,1285);
+ x.textAlign='center';x.fillStyle='#8a7590';x.font='500 22px "Noto Sans JP",sans-serif';x.fillText('※非公式ファンメイド。レアリティはSNSフォロワー数による目安',540,1395);
+ return cv}
+async function saveBlob(b){let dl=null;try{dl=window.claude&&window.claude.use?await window.claude.use('downloads'):null}catch(e){dl=null}
+ if(dl){try{await dl.save({filename:'idol-dream-gacha.png',data:b});return'保存しました'}catch(e){return e&&e.code==='declined'?'保存をキャンセルしました':'ここでは保存できません。画像を長押し（右クリック）で保存してください'}}
+ const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='idol-dream-gacha.png';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);return'保存しました（ダウンロードフォルダ）'}
+$('mk').addEventListener('click',async()=>{$('msg').textContent='画像を作っています…';await loadImgs();const cv=makeImage();let url;
+ try{url=cv.toDataURL('image/png')}catch(e){$('msg').textContent='写真の配信元の制限で画像カードを作れませんでした';return}
+ const img=$('shot');img.src=url;img.hidden=false;
+ const note=failed?`（${failed}人の写真は読み込めなかったため、画像カードでは頭文字表示です）`:'';
+ cv.toBlob(async b=>{const r=await saveBlob(b);$('msg').textContent=r+note},'image/png')});
+
+// ---- 表・一覧 ----
+$('rtable').innerHTML='<tr><th>ランク</th><th>想定ステージ</th><th class="n">戦闘力</th></tr>'+RANKS.map((r,i)=>`<tr><td><b>${r[1]}</b></td><td>${r[2]}</td><td class="n">${r[0]}${RANKS[i+1]?'〜'+(RANKS[i+1][0]-1):'〜'}</td></tr>`).join('');
+const cats=[...new Set(G.map(g=>g[1]))];
+$('rsum').textContent=`収録メンバー一覧（${G.length}組・${ALL.length}人）`;
+$('roster').innerHTML=cats.map(c=>`<h3>${esc(c)}</h3>`+G.filter(g=>g[1]===c).map(g=>`<p><i>${esc(g[0])}</i>：${ALL.filter(a=>a.g===g[0]).map(a=>esc(a.n)+(a.r!=='R'?`(${a.r})`:'')).join('、')}</p>`).join('')).join('');
+
+// 見本の結果
+const f=n=>ALL.find(a=>a.n===n);
+state={name:'ミッドナイト☆ドロップス',team:[{...f('遠藤さくら'),center:true},f('森田ひかる'),f('月足天音'),f('佐々木舞香'),f('八木仁愛')].map(m=>({center:false,...m})),open:[true,true,true,true,true],done:true};
+render(false);
+}
+</script>
+
+</body>
+</html>
