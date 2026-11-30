@@ -215,7 +215,7 @@ summary{cursor:pointer;font-weight:700}
     <summary id="rsum">収録メンバー一覧</summary>
     <div class="roster" id="roster"></div>
   </details>
-  <p class="note">レアリティはInstagram・TikTok・Xのフォロワー数をもとにしたおおよその区分で、リアルタイムの数値ではありません。所属は在籍当時のグループを含みます。写真は photos.js に登録したものを優先し、登録がない人はWikipediaの記事に写真があれば自動で表示します。非公式のファンメイドアプリで、各グループ・事務所とは関係ありません。</p>
+  <p class="note">レアリティはInstagram・TikTok・Xのフォロワー数をもとにしたおおよその区分で、リアルタイムの数値ではありません。所属は在籍当時のグループを含みます。写真は photos.js に登録したものを優先し、登録がない人はWikipedia・Wikimedia Commonsで自由に使える写真が見つかれば、撮影者とライセンスを添えて自動で表示します。非公式のファンメイドアプリで、各グループ・事務所とは関係ありません。</p>
 </div>
 
 <div class="rv" id="rv" role="dialog" aria-modal="true" aria-label="パック開封" hidden>
@@ -277,24 +277,51 @@ const G=[
 ];
 const PHOTOS=(window.IDOL_PHOTOS&&typeof window.IDOL_PHOTOS==='object')?window.IDOL_PHOTOS:{};
 const manualPhoto=n=>{const u=PHOTOS[n];if(typeof u!=='string'||!u.trim())return'';return /^https:\/\//i.test(u)||!/^[a-z][a-z0-9+.-]*:/i.test(u)?u.trim():''};
-// ---- Wikipediaの写真（photos.js 登録がない人だけ自動取得） ----
-const WK={};try{Object.assign(WK,JSON.parse(localStorage.getItem('idg-wiki')||'{}')||{})}catch(e){}
-const saveWK=()=>{try{localStorage.setItem('idg-wiki',JSON.stringify(WK))}catch(e){}};
+// ---- Wikipedia / Wikimedia Commons の写真（photos.js 登録がない人だけ自動取得） ----
+const WKEY='idg-photo2',WK={};try{Object.assign(WK,JSON.parse(localStorage.getItem(WKEY)||'{}')||{})}catch(e){}
+const saveWK=()=>{try{localStorage.setItem(WKEY,JSON.stringify(WK))}catch(e){}};
 const wikiOf=n=>{const c=WK[n];return c&&c.u&&/^https:\/\/upload\.wikimedia\.org\//.test(c.u)?c:null};
 const photoOf=n=>manualPhoto(n)||(wikiOf(n)?wikiOf(n).u:'');
 const OKW=/アイドル|歌手|タレント|女優|グループ|メンバー/;
-function wikiOK(m,d){if(!d||d.type!=='standard'||!d.thumbnail||!d.thumbnail.source)return false;const t=(d.extract||'')+' '+(d.description||'');
- if(t.includes(m.g))return true;if(/^[A-Za-z0-9 ]+$/.test(m.n))return false;return OKW.test(t)}
+const latin=n=>/^[A-Za-z0-9 ]+$/.test(n);
+const getJ=u=>fetch(u).then(r=>r.status===404?null:r.ok?r.json():Promise.reject(r.status));
+const strip=h=>{const d=document.createElement('div');d.innerHTML=String(h||'');return(d.textContent||'').replace(/\s+/g,' ').trim()};
+const CAPI='https://commons.wikimedia.org/w/api.php?format=json&origin=*&';
+const isImg=t=>/\.(jpe?g|png|webp)$/i.test(t);
+// 記事が本人のものか（同名の別人を避ける）
+function idOK(m,d){if(!d||d.type!=='standard')return false;const t=(d.extract||'')+' '+(d.description||'');if(t.includes(m.g))return true;if(latin(m.n))return false;return OKW.test(t)}
+// ファイル名 → 表示用URL・撮影者・ライセンス
+async function fileInfo(file){const j=await getJ(CAPI+'action=query&prop=imageinfo&iiprop=url|extmetadata|mime&iiurlwidth=480&iiextmetadatafilter=Artist|LicenseShortName|Credit&titles='+encodeURIComponent('File:'+file.replace(/^File:/,'')));
+ const pg=j&&j.query&&Object.values(j.query.pages||{})[0],ii=pg&&pg.imageinfo&&pg.imageinfo[0];if(!ii||!/^image\/(jpeg|png|webp)/.test(ii.mime||''))return null;
+ const md=ii.extmetadata||{},lic=md.LicenseShortName?strip(md.LicenseShortName.value):'';if(!lic)return null;
+ return{u:ii.thumburl||ii.url,p:ii.descriptionurl||'',a:(strip(md.Artist&&md.Artist.value)||strip(md.Credit&&md.Credit.value)||'不明').slice(0,40),l:lic}}
+// ① Wikipedia記事の写真 → ② Wikidataの画像・Commonsカテゴリ → ③ Commons全文検索
+async function findPhoto(m){
+ const d=await getJ('https://ja.wikipedia.org/api/rest_v1/page/summary/'+encodeURIComponent(m.n)+'?redirect=true');
+ if(idOK(m,d)){
+  const th=d.thumbnail&&d.thumbnail.source||'',f=th.match(/\/wikipedia\/commons\/thumb\/[0-9a-f]\/[0-9a-f]{2}\/([^/]+)\//);
+  if(f){const r=await fileInfo(decodeURIComponent(f[1]));if(r)return r}
+  if(d.wikibase_item&&/^Q\d+$/.test(d.wikibase_item)){
+   const w=await getJ('https://www.wikidata.org/w/api.php?action=wbgetclaims&format=json&origin=*&entity='+d.wikibase_item);const cl=(w&&w.claims)||{};
+   const v=k=>cl[k]&&cl[k][0]&&cl[k][0].mainsnak&&cl[k][0].mainsnak.datavalue&&cl[k][0].mainsnak.datavalue.value;
+   if(v('P18')){const r=await fileInfo(v('P18'));if(r)return r}
+   if(v('P373')){const c=await getJ(CAPI+'action=query&list=categorymembers&cmtype=file&cmlimit=20&cmtitle='+encodeURIComponent('Category:'+v('P373')));
+    for(const it of ((c&&c.query&&c.query.categorymembers)||[]).filter(x=>isImg(x.title)).slice(0,3)){const r=await fileInfo(it.title);if(r)return r}}}}
+ const q=await getJ(CAPI+'action=query&generator=search&gsrnamespace=6&gsrlimit=10&gsrsearch='+encodeURIComponent('"'+m.n+'" filetype:bitmap')+'&prop=imageinfo&iiprop=extmetadata&iiextmetadatafilter=ImageDescription|ObjectName|Categories');
+ const cands=Object.values((q&&q.query&&q.query.pages)||{}).sort((a,b)=>(a.index||0)-(b.index||0));
+ for(const pg of cands){if(!isImg(pg.title))continue;const md=(pg.imageinfo&&pg.imageinfo[0]&&pg.imageinfo[0].extmetadata)||{};
+  const t=pg.title+' '+['ImageDescription','ObjectName','Categories'].map(k=>md[k]?strip(md[k].value):'').join(' ');
+  if(!t.includes(m.n))continue;if(!(t.includes(m.g)||(!latin(m.n)&&/アイドル|idol|AKB|SKE|NMB|HKT|NGT|STU|坂46/i.test(t))))continue;
+  const r=await fileInfo(pg.title);if(r)return r}
+ return null}
 const pend={};
 function wiki(m){const c=WK[m.n],now=Date.now();if(c&&now-c.t<(c.u?14:3)*864e5)return Promise.resolve(wikiOf(m.n));
  if(pend[m.n])return pend[m.n];
- return pend[m.n]=fetch('https://ja.wikipedia.org/api/rest_v1/page/summary/'+encodeURIComponent(m.n)+'?redirect=true').then(r=>r.status===404?{type:'none'}:r.ok?r.json():Promise.reject()).then(d=>{
-  const ok=wikiOK(m,d),pg=ok&&d.content_urls&&d.content_urls.desktop?d.content_urls.desktop.page:'';
-  WK[m.n]=ok?{u:d.thumbnail.source,p:/^https:\/\/ja\.wikipedia\.org\//.test(pg)?pg:'',t:now}:{u:'',t:now};saveWK();return wikiOf(m.n)}).catch(()=>null).finally(()=>{delete pend[m.n]})}
+ return pend[m.n]=findPhoto(m).then(r=>{WK[m.n]=r?{...r,t:now}:{u:'',t:now};saveWK();return wikiOf(m.n)}).catch(()=>null).finally(()=>{delete pend[m.n]})}
 function applyPhoto(n){const u=photoOf(n);if(!u)return;document.querySelectorAll('.card[data-n]').forEach(c=>{if(c.dataset.n!==n)return;const inn=c.querySelector('.in');if(!inn||inn.querySelector('.photo'))return;
  const im=document.createElement('img');im.className='photo';im.alt='';im.referrerPolicy='no-referrer';im.src=u;inn.querySelector('.ini').after(im)})}
 function credits(){const el=$('credit');if(!el||!state)return;const ws=state.team.filter((m,i)=>(state.done||state.open[i])&&!manualPhoto(m.n)&&wikiOf(m.n));
- el.innerHTML=ws.length?'写真：Wikipedia（Wikimedia Commons）より '+ws.map(m=>{const c=wikiOf(m.n);return c.p?`<a href="${esc(c.p)}" target="_blank" rel="noopener">${esc(m.n)}</a>`:esc(m.n)}).join('、'):''}
+ el.innerHTML=ws.length?'写真（Wikimedia Commons）：'+ws.map(m=>{const c=wikiOf(m.n),lab=`${esc(m.n)}（${esc(c.a||'不明')} / ${esc(c.l||'')}）`;return /^https:\/\/commons\.wikimedia\.org\//.test(c.p||'')?`<a href="${esc(c.p)}" target="_blank" rel="noopener">${lab}</a>`:lab}).join('、'):''}
 function prefetch(team){team.forEach(m=>{if(manualPhoto(m.n))return;wiki(m).then(c=>{if(c){applyPhoto(m.n);credits()}})})}
 const PT={R:1,SR:3,SSR:6};
 const ALL=[];
@@ -401,8 +428,8 @@ function frame(x,m,X,Y,W,H){let g;if(m.r==='SSR'){g=x.createLinearGradient(X,Y,X
  x.fillStyle='rgba(10,4,16,.78)';rr(x,X+14,Y+H-W*.36,W-28,W*.36-14,12);x.fill();
  x.fillStyle='#fff4fa';fit(x,m.n,W-48,W*.13,800);x.fillText(m.n,X+W/2,Y+H-W*.24);x.fillStyle='#c9b5cf';fit(x,m.g,W-48,W*.075,500);x.fillText(m.g,X+W/2,Y+H-W*.11);
  if(m.center){x.fillStyle='#ffe14d';rr(x,X+W/2-90,Y-24,180,48,24);x.fill();x.fillStyle='#3a2400';x.font='800 26px "M PLUS Rounded 1c",sans-serif';x.fillText('CENTER',X+W/2,Y)}}
-function makeImage(){const cv=document.createElement('canvas');cv.width=1080;cv.height=1440;const x=cv.getContext('2d');
- const bg=x.createRadialGradient(540,0,50,540,200,1100);bg.addColorStop(0,'#4a1f5a');bg.addColorStop(.6,'#1d0f28');bg.addColorStop(1,'#0f0716');x.fillStyle=bg;x.fillRect(0,0,1080,1440);
+function makeImage(){const cv=document.createElement('canvas');const cr=state.team.filter(m=>IMG[m.n]&&!manualPhoto(m.n)&&wikiOf(m.n));cv.width=1080;cv.height=1440+(cr.length?20+cr.length*30:0);const x=cv.getContext('2d');
+ const bg=x.createRadialGradient(540,0,50,540,200,1100);bg.addColorStop(0,'#4a1f5a');bg.addColorStop(.6,'#1d0f28');bg.addColorStop(1,'#0f0716');x.fillStyle=bg;x.fillRect(0,0,1080,cv.height);
  x.textAlign='center';x.textBaseline='middle';x.fillStyle='#ff3d8b';x.font='800 30px "M PLUS Rounded 1c",sans-serif';x.fillText('アイドルドリームガチャ',540,70);
  x.fillStyle='#fff4fa';fit(x,state.name,960,72,800);x.fillText(state.name,540,150);
  const t=state.team,c=t.find(m=>m.center),o=t.filter(m=>!m.center);
@@ -412,7 +439,8 @@ function makeImage(){const cv=document.createElement('canvas');cv.width=1080;cv.
  x.fillStyle='#ffe14d';x.font='800 120px "M PLUS Rounded 1c",sans-serif';x.fillText(r[1],240,1225);
  x.textAlign='left';x.fillStyle='#c9b5cf';x.font='500 28px "Noto Sans JP",sans-serif';x.fillText('想定ステージ',380,1170);
  x.fillStyle='#fff4fa';fit(x,r[2],560,52,800);x.fillText(r[2],380,1228);x.fillStyle='#c9b5cf';x.font='500 26px "Noto Sans JP",sans-serif';x.fillText(`${r[3]} ・ グループ戦闘力 ${p}`,380,1285);
- x.textAlign='center';x.fillStyle='#8a7590';x.font='500 22px "Noto Sans JP",sans-serif';const wk=t.some(m=>IMG[m.n]&&!manualPhoto(m.n)),ft='※非公式ファンメイド。レアリティはSNSフォロワー数による目安'+(wk?'／写真：Wikipedia（Wikimedia Commons）':'');fit(x,ft,980,22,500);x.fillText(ft,540,1395);
+ x.textAlign='center';x.fillStyle='#8a7590';x.font='500 22px "Noto Sans JP",sans-serif';const ft='※非公式ファンメイド。レアリティはSNSフォロワー数による目安';fit(x,ft,980,22,500);x.fillText(ft,540,1395);
+ cr.forEach((m,i)=>{const c=wikiOf(m.n),tx=`写真：${m.n} ／ ${c.a||'不明'} ／ ${c.l} ／ Wikimedia Commons`;x.fillStyle='#a593ab';fit(x,tx,980,20,500);x.fillText(tx,540,1450+i*30)});
  return cv}
 async function saveBlob(b){let dl=null;try{dl=window.claude&&window.claude.use?await window.claude.use('downloads'):null}catch(e){dl=null}
  if(dl){try{await dl.save({filename:'idol-dream-gacha.png',data:b});return'保存しました'}catch(e){return e&&e.code==='declined'?'保存をキャンセルしました':'ここでは保存できません。画像を長押し（右クリック）で保存してください'}}
